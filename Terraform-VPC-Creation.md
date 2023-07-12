@@ -1,6 +1,6 @@
 HashiCorp Terraform is an infrastructure as code tool that lets you define both cloud technologies like AWS, Google, Azure and on-prem resources in human-readable configuration files that you can version, reuse, and share. 
 
-How to Install Terraform
+# How to Install Terraform
 
 Create an IAM user on your AWS console that have access to create the required resources.
 Create a dedicated directory where you can create terraform configuration files.
@@ -8,49 +8,47 @@ Download Terraform, click here [Terraform](https://www.terraform.io/downloads.ht
 Install Terraform, click here [Terraform installation](https://learn.hashicorp.com/tutorials/terraform/install-cli?in=terraform/aws-get-started)
 Use the following command to install Terraform
 
-wget https://releases.hashicorp.com/terraform/0.15.3/terraform_0.15.3_linux_amd64.zip
+_wget https://releases.hashicorp.com/terraform/0.15.3/terraform_0.15.3_linux_amd64.zip_
 
-unzip terraform_0.15.3_linux_amd64.zip 
+_unzip terraform_0.15.3_linux_amd64.zip _
 
-ls -l
--rwxr-xr-x 1 root root 79991413 May  6 18:03 terraform  <<=======
+_ls -l_
+_-rwxr-xr-x 1 root root 79991413 May  6 18:03 terraform  <<=======_
 
--rw-r--r-- 1 root root 32743141 May  6 18:50 terraform_0.15.3_linux_amd64.zip
+_-rw-r--r-- 1 root root 32743141 May  6 18:50 terraform_0.15.3_linux_amd64.zip_
 
-mv terraform /usr/bin/
+_mv terraform /usr/bin/_
 
-which terraform 
+_which terraform _
 
-/usr/bin/terraform
+_/usr/bin/terraform_
 
-The core Terraform workflow Diagram :
+_The core Terraform workflow Diagram :_
 
-![image](https://github.com/Nisi-Chandra/Terraform/assets/134756912/79c1a4b5-8253-4399-9322-2a29a3839382)
+_![image](https://github.com/Nisi-Chandra/Terraform/assets/134756912/79c1a4b5-8253-4399-9322-2a29a3839382)_
 
 
-Lets create a VPC with WordPress Installation using Terraform Code.
+# Lets create a VPC with WordPress Installation using Terraform Code.
 
 
 First we can create  provider.tf file  for initializing the provider : 
 
 Note : The terraform files must be created with .tf extension.
 
-
- 
-========
+# Provider.tf file 
 
 provider "aws" {
   region     = var.region
   access_key = var.access_key
   secret_key = var.secret_key
 }
-========
+
 
 
 Now we can declare the required variables : 
 
 
-Variables Declaration
+# Variables Declaration : Variables.tf
 
 
 variable "vpc_cidr_block" {
@@ -115,9 +113,10 @@ variable "enable_nat" {
   default = true
 }
 
+Datasource file : datasource.tf
 
 Now we will see the the datasource declarations : 
-===============================================
+
  
 data "aws_route53_zone" "selected" {
   name         = var.public_zone_name
@@ -131,7 +130,8 @@ data "aws_availability_zones" "available" {
 
 Main.tf
 ======
-# VPC Creation
+# VPC Creation : Lets create a VPC with public and private Subnets for a secured environment.
+
 
 
 resource "aws_vpc" "vpc" {
@@ -147,7 +147,7 @@ resource "aws_vpc" "vpc" {
 
 
 
-# Internet gateway Creation
+# Internet gateway Creation : Creating Internet Gateway for VPC
 
 
 resource "aws_internet_gateway" "igw" {
@@ -161,8 +161,8 @@ resource "aws_internet_gateway" "igw" {
 }
 
 
-# Subnet creation -public
-
+# Subnet creation -public : Creating 3 Public Subnets using count. Count is a meta-argument defined by the Terraform language. It can be used with modules and with every resource type.
+ 
 
 resource "aws_subnet" "public" {
   count                   = 3
@@ -178,7 +178,7 @@ resource "aws_subnet" "public" {
 }
 
 
-# Subnet creation -private
+# Subnet creation -private :  Creating 3 Private Subnets using count.
 
 
 
@@ -196,10 +196,11 @@ resource "aws_subnet" "private" {
 }
 
 
-# Elastic IP creation
+# Elastic IP creation :  Sometimes, the private network wont require a public internet connectivity. So, if variable value "enable_natgw"- boolean is true,  Elastic IP will be created.
 
 resource "aws_eip" "nat" {
-  count  = var.enable_natgw == true ? 1 : 0
+  count  = var.enable_natgw == true ? 1 : 0 
+## if variable enable_natgw == true, then count value will be 1 and hence resource will be created.
   domain = "vpc"
   tags = {
     Name    = "${var.project_name}-${var.project_environment}-Natgw"
@@ -209,13 +210,13 @@ resource "aws_eip" "nat" {
 }
 
 
-# NAT Gateway creation
-
-
-
+# NAT Gateway creation : Creating NAT Gateway for VPC Based on aws_nat_gateway value 
 
 resource "aws_nat_gateway" "nat" {
-  count         = var.enable_natgw == true ? 1 : 0
+  count         = var.enable_natgw == true ? 1 : 0 
+
+## if variable enable_natgw == false, then count value will be 0  and hence resource will not be created.
+
   allocation_id = aws_eip.nat[0].id
   subnet_id     = aws_subnet.public[1].id
 
@@ -231,7 +232,7 @@ resource "aws_nat_gateway" "nat" {
 }
 
 
-
+# In Private route table, the Internet connectivity route [0.0.0.0/0 ] is adding based on enable_natgw value.
 
 resource "aws_route" "r" {
   count = var.enable_natgw == true ? 1 : 0
@@ -240,7 +241,7 @@ resource "aws_route" "r" {
   nat_gateway_id              = aws_nat_gateway.nat[0].id
 }
 
-# Route table creation - Public
+# Route table creation - Public : Creating Public Route table for internet_gateway and adding routes
 
 
 resource "aws_route_table" "public" {
@@ -259,19 +260,12 @@ resource "aws_route_table" "public" {
 }
 
 
-
-# Route table creation - Private
+# Route table creation - Private :  Creating Private Route table for Nat gateway and we are not adding routes here. rote added based on the enable_natgw variable value .[ mentioned above in  [aws_route" "r"] ]
 
 
 resource "aws_route_table" "private" {
   vpc_id = aws_vpc.vpc.id
-
-#  route {
-#    cidr_block     = "0.0.0.0/0"
-#    nat_gateway_id = aws_nat_gateway.nat[0].id
-#  }
-
-  tags = {
+   tags = {
     Name    = "${var.project_name}-${var.project_environment}-private"
     project = var.project_name
     Env     = var.project_environment
@@ -279,10 +273,7 @@ resource "aws_route_table" "private" {
 }
 
 
-
-
-# Route table association - Public
-
+# Route table association - Public : Associating the Public Route table with Public Subnets using count.
 
 
 resource "aws_route_table_association" "public" {
@@ -292,7 +283,7 @@ resource "aws_route_table_association" "public" {
 }
 
 
-# Route table association - Private
+# Route table association - Private :  Associating the Private Route table with Private Subnets using count.
 
 
 
@@ -301,6 +292,11 @@ resource "aws_route_table_association" "private" {
   subnet_id      = aws_subnet.private[count.index].id
   route_table_id = aws_route_table.private.id
 }
+
+
+
+
+# Creating Security Group for a Bastion Server. 
 
 
 
@@ -335,6 +331,12 @@ resource "aws_security_group" "bastion" {
     create_before_destroy = true
   }
 }
+
+
+
+# Creating Security Group for a frontend Server. 
+
+
 
 resource "aws_security_group" "frontend" {
   name_prefix = "${var.project_name}-${var.project_environment}-frontend-"
@@ -380,6 +382,10 @@ resource "aws_security_group" "frontend" {
   }
 }
 
+
+# Creating Security Group for a backend Server. 
+
+
 resource "aws_security_group" "backend" {
   name_prefix = "${var.project_name}-${var.project_environment}-backend-"
   vpc_id      = aws_vpc.vpc.id
@@ -419,15 +425,28 @@ resource "aws_security_group" "backend" {
 }
 
 
+
+# Creating Key Pair for instance creration
+
+
 resource "aws_key_pair" "mykey" {
   key_name   = "mykey2"
   public_key = file("mykey2.pub")
+
+# Use _SSH-keygen _ command for generating key from your working directory and provide key name as "mykey2".
+
   tags = {
     Name    = "${var.project_name}-${var.project_environment}-backend-"
     project = var.project_name
     Env     = var.project_environment
   }
 }
+
+
+
+# AWS bastion Server  creation 
+
+
 resource "aws_instance" "bastion" {
   ami                    = var.ami-id
   instance_type          = var.instance_type
@@ -444,6 +463,9 @@ resource "aws_instance" "bastion" {
   }
 
 }
+
+
+# AWS frontend Server  creation 
 
 resource "aws_instance" "frontend" {
   ami                         = var.ami-id
@@ -464,6 +486,13 @@ resource "aws_instance" "frontend" {
 
 }
 
+
+
+
+# AWS backend - Wordpress DB Instance creation 
+
+# mysql1.sh file created udner working directory for DB installation and updates during instance creation time; we have placed  user_data_replace_on_change = true for any changed in suer data will replace the instance with new userdata. I have added the content of "mysql1.sh" at the end of this article.
+
 resource "aws_instance" "backend" {
   ami                         = var.ami-id
   instance_type               = var.instance_type
@@ -483,6 +512,9 @@ resource "aws_instance" "backend" {
 
 }
 
+
+# Adding a private DNS zone [ It is for automatically get assigned with the private IP of DB instance to a record. say backend.nisichandra.local;  which in turn we can assign directly to  Wp-config file. 
+
 resource "aws_route53_zone" "private" {
   name = var.private_zone_name
 
@@ -498,29 +530,23 @@ resource "aws_route53_zone" "private" {
   }
 }
 
-resource "aws_route53_record" "private_frontend" {
-  zone_id = aws_route53_zone.private.zone_id
-  name    = "frontend"
-  type    = "A"
-  ttl     = 300
-  records = [aws_instance.frontend.private_ip]
-}
 
-resource "aws_route53_record" "private_backend" {
+
+# Adding A record entry in route53 for a private zone ID "nisichandra.local". So that we can internally assign the WordPress DB host value.  backend.nisichandra.local
+
+ resource "aws_route53_record" "private_backend" {
   zone_id = aws_route53_zone.private.zone_id
   name    = "backend"
   type    = "A"
   ttl     = 300
   records = [aws_instance.backend.private_ip]
 }
+ 
 
-resource "aws_route53_record" "private_bastion" {
-  zone_id = aws_route53_zone.private.zone_id
-  name    = "bastion"
-  type    = "A"
-  ttl     = 300
-  records = [aws_instance.bastion.private_ip]
-}
+
+# Creating blog.nisichandra.in DNS Entry for public WordPress access.
+
+
 
 resource "aws_route53_record" "public_frontend" {
   zone_id = data.aws_route53_zone.selected.id
@@ -531,19 +557,73 @@ resource "aws_route53_record" "public_frontend" {
 }
 
 
+###  Outputs:
+
+
 output "bastion-public_ip" {
   value = aws_instance.bastion.public_ip
-}
-output "bastion-private_ip" {
-  value = aws_instance.bastion.private_ip
 }
 output "frontend-private_ip" {
   value = aws_instance.frontend.private_ip
 }
-output "frontend-public_ip" {
-  value = aws_instance.frontend.public_ip
-}
 output "backend-private_ip" {
   value = aws_instance.backend.private_ip
 }
+output "frontend-public_ip" {
+  value = aws_instance.frontend.public_ip
+}
+output "frontend-public_URL" {
+  value = aws_route53_record.public_frontend.fqdn
+}
 
+
+# Mysql1.sh file details : 
+
+cat mysql1.sh
+# The below code will install mariadb105-server in the backend server. Afetr installtion, the root password will be changed and a Wordpress Databae, Database user and password will be created.
+
+#!/bin/bash
+
+yum install mariadb105-server -y
+systemctl restart mariadb.service
+systemctl enable mariadb.service
+mysql -e "ALTER USER 'root'@'localhost' IDENTIFIED BY 'Pass123';"
+mysql -u root -pPass123 -e "CREATE DATABASE wpblog;"
+mysql -u root -pPass123 -e "CREATE USER 'wpuser'@'%' IDENTIFIED BY 'wpuser@123';"
+mysql -u root -pPass123 -e "GRANT ALL PRIVILEGES ON wpblog.* TO 'wpuser'@'%';"
+mysql -u root -pPass123 -e "FLUSH PRIVILEGES;"
+
+ 
+# WordPress File installation code:
+# The below code will install httpd ,php and php-mysqlnd services along with WordPress in the frontend server . Later, the WordPress wp-config file DB connectivity parameter's are setting with proper values.
+
+cat wp.sh
+
+#!/bin/bash
+echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config
+echo "LANG=en_US.utf-8" >> /etc/environment
+echo "LC_ALL=en_US.utf-8" >> /etc/environment
+systemctl restart sshd.service
+
+yum install httpd php php-mysqlnd -y
+systemctl restart php-fpm.service httpd.service
+systemctl enable php-fpm.service httpd.service
+wget https://wordpress.org/wordpress-6.0.tar.gz
+tar -zxvf wordpress-6.0.tar.gz
+rm -rf wordpress-6.0.tar.gz
+cd wordpress
+cp -r * /var/www/html/
+cd /var/www/html/
+cp wp-config-sample.php wp-config.php
+chown -R apache.apache *
+sed -i 's/database_name_here/wpblog/g' wp-config.php
+sed -i 's/password_here/wpuser@123/g' wp-config.php
+sed -i 's/username_here/wpuser/g' wp-config.php
+sed -i 's/localhost/backend.nisichandra.local/g' wp-config.php
+
+
+![image](https://github.com/Nisi-Chandra/Terraform/assets/134756912/60a252eb-7f4b-4224-8e73-8db61e6a88a7)
+
+
+Hope the above article will be useful for setting up VPC infra with WordPress installation using Terraform.
+Thank you!
