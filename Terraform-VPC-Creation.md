@@ -52,7 +52,7 @@ Now we can declare the required variables :
 
 
 variable "vpc_cidr_block" {
-  description = "Name of project name"
+  description = "vpc_cidr_block"
   default     = "172.16.0.0/16"
 }
 
